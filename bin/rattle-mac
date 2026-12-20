@@ -6,7 +6,7 @@ readonly RATTLE_MAC_HOME="${RATTLE_MAC_HOME:-$HOME/.rattle-mac}"
 readonly RATTLE="$RATTLE_MAC_HOME/bin/rattle"
 readonly TOOLCHAIN="$RATTLE_MAC_HOME/toolchain"
 readonly SHIM_DIR="$RATTLE_MAC_HOME/shim"
-readonly CACHE="$RATTLE_MAC_HOME/cache"
+readonly CACHE="${RATTLE_MAC_CACHE:-$RATTLE_MAC_HOME/cache}"
 readonly LIBS="core,os,access,heap,global,alloc,std"
 readonly LIB_CRATES=(core os access heap global alloc std)
 
