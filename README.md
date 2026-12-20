@@ -30,6 +30,14 @@ No Bazel. No selfbuild.py. Four `rattle` calls and one `cc` invocation.
 
 ## Install
 
+### Homebrew (recommended)
+
+```sh
+brew install saadfikri/tap/rattle-mac
+```
+
+### Script
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/saadfikri/rattle-mac/main/install.sh | bash
 export PATH="$HOME/.rattle-mac/bin:$PATH"
