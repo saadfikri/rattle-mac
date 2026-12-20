@@ -1,0 +1,8 @@
+*.o
+*.bin
+cache/
+.DS_Store
+rattle-mac-toolchain.tar.gz
+rattle-mac-toolchain.sha256
+ROADMAP.md
+CONTRIBUTING.md

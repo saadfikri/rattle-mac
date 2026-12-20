@@ -1,0 +1,4 @@
+fn main() -> u8 {
+    println!("hello from rattle-mac");
+    0
+}

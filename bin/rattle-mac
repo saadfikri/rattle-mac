@@ -1,0 +1,250 @@
+#!/bin/bash
+set -euo pipefail
+
+readonly VERSION="0.1.0"
+readonly RATTLE_MAC_HOME="${RATTLE_MAC_HOME:-$HOME/.rattle-mac}"
+readonly RATTLE="$RATTLE_MAC_HOME/bin/rattle"
+readonly TOOLCHAIN="$RATTLE_MAC_HOME/toolchain"
+readonly SHIM_DIR="$RATTLE_MAC_HOME/shim"
+readonly CACHE="$RATTLE_MAC_HOME/cache"
+readonly LIBS="core,os,access,heap,global,alloc,std"
+readonly LIB_CRATES=(core os access heap global alloc std)
+
+readonly RED='\033[0;31m'
+readonly GREEN='\033[0;32m'
+readonly YELLOW='\033[1;33m'
+readonly BLUE='\033[0;34m'
+readonly BOLD='\033[1m'
+readonly NC='\033[0m'
+
+say()  { printf '%s\n' "$*"; }
+info() { printf "${BLUE}=>${NC} %s\n" "$*"; }
+warn() { printf "${YELLOW}warn${NC}: %s\n" "$*"; }
+err()  { printf "${RED}error${NC}: %s\n" "$*" >&2; }
+ok()   { printf "  ${GREEN}OK${NC}  %s\n" "$*"; }
+die()  { err "$*"; exit 1; }
+
+usage() {
+    cat <<TEXT
+rattle-mac $VERSION — Rattle on macOS Apple Silicon. 1-second builds.
+
+USAGE:
+    rattle-mac <COMMAND> [OPTIONS]
+
+COMMANDS:
+    run <file.rt>            Compile and run a Rattle program (~1.2s)
+    build <file.rt> -o OUT   Compile without running
+    doctor                   Check system readiness
+    version                  Show installed versions
+    examples                 List example programs
+    help                     Show this help
+
+RUN OPTIONS:
+    -o, --output FILE     Write executable to FILE
+    --name NAME           Override crate name
+
+EXAMPLES:
+    rattle-mac run hello.rt
+    rattle-mac build hello.rt -o hello
+    rattle-mac run ~/.rattle-mac/examples/hello.rt
+
+NOTES:
+    Builds use the pre-compiled standard library (~27 MB).
+    Native ARM64 compilation with --baseline (no O3).
+    Programs use a Linux-over-libSystem shim for system calls.
+TEXT
+}
+
+# --- build deps args from pre-compiled toolchain ---
+
+build_dep_args() {
+    local ifaces=() cgifaces=() objects=()
+    for crate in "${LIB_CRATES[@]}"; do
+        local dir="$TOOLCHAIN/$crate"
+        [ -f "$dir/$crate.interface" ] || die "Missing toolchain: $dir/$crate.interface (run installer)"
+        ifaces+=(--interface "$dir/$crate.interface")
+        cgifaces+=(--codegen-interface "$dir/$crate.codegen-interface")
+        objects+=("$dir/$crate.object")
+    done
+    DEP_IFACES=("${ifaces[@]}" "${cgifaces[@]}")
+    DEP_OBJECTS=("${objects[@]}")
+}
+
+# --- run / build command ---
+
+cmd_build() {
+    local input="" output="" name="" run_after=0
+    if [ "${1:-}" = "--run" ]; then run_after=1; shift; fi
+
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -o|--output)  [ $# -ge 2 ] || die "-o needs a path"; output="$2"; shift 2 ;;
+            --name)       [ $# -ge 2 ] || die "--name needs a value"; name="$2"; shift 2 ;;
+            --)           shift; break ;;
+            -*)           die "Unknown option: $1" ;;
+            *)            [ -z "$input" ] && input="$1" || die "Unexpected: $1"; shift ;;
+        esac
+    done
+
+    [ -n "$input" ] || die "No input file. Usage: rattle-mac run <file.rt>"
+    [ -f "$input" ] || die "File not found: $input"
+    [ -x "$RATTLE" ] || die "Rattle not installed. Run the installer first."
+    command -v perl >/dev/null 2>&1 || warn "perl not found — build timing will be approximate"
+
+    # Resolve to absolute path early to avoid TOCTOU with cwd changes
+    input=$(cd "$(dirname -- "$input")" && printf '%s/%s' "$PWD" "$(basename -- "$input")")
+
+    # Resolve and sanitize crate name
+    if [ -z "$name" ]; then
+        name=$(basename -- "$input")
+        name="${name%.*}"
+    fi
+    name=$(printf '%s' "$name" | sed 's/[^A-Za-z0-9_]/_/g')
+    [ -n "$name" ] || die "Cannot derive crate name from: $input (use --name)"
+
+    mkdir -p -m 0700 "$CACHE"
+    local work="$CACHE/$name.work"
+    mkdir -p -m 0700 "$work"
+    local exe="${output:-$CACHE/$name}"
+
+    build_dep_args
+
+    local t_start t_end elapsed
+    t_start=$(perl -MTime::HiRes=time -e 'printf "%.3f", time' 2>/dev/null || date +%s)
+
+    # Step 1: interface
+    "$RATTLE" interface \
+        --library-crates "$LIBS" \
+        --crate-name "$name" \
+        --target aarch64-macos \
+        --output "$work/$name.rti" \
+        --codegen-output "$work/$name.rtc" \
+        "${DEP_IFACES[@]}" \
+        -- "$input" || die "interface step failed"
+
+    # Step 2: object --baseline
+    "$RATTLE" object \
+        --library-crates "$LIBS" \
+        --crate-name "$name" \
+        --target aarch64-macos \
+        --baseline \
+        --output "$work/$name.object" \
+        "${DEP_IFACES[@]}" \
+        -- "$input" || die "object step failed"
+
+    # Step 3: link
+    "$RATTLE" link \
+        --library-crates "$LIBS" \
+        --crate-name "$name" \
+        --target aarch64-macos \
+        --unproved \
+        --output "$work/$name.linked.o" \
+        "${DEP_OBJECTS[@]}" "$work/$name.object" || die "link step failed"
+
+    # Step 4: link with system linker
+    xcrun cc -arch arm64 \
+        "$work/$name.linked.o" \
+        "$SHIM_DIR/shim.o" \
+        "$SHIM_DIR/threads.o" \
+        -o "$exe" || die "cc link failed"
+
+    chmod +x "$exe"
+    codesign -s - "$exe" 2>/dev/null || warn "codesign failed — binary may trigger Gatekeeper"
+
+    t_end=$(perl -MTime::HiRes=time -e 'printf "%.3f", time' 2>/dev/null || date +%s)
+    elapsed=$(perl -e 'printf "%.1f", $ARGV[0] - $ARGV[1]' -- "$t_end" "$t_start" 2>/dev/null || echo "?")
+
+    info "Built ${BOLD}$name${NC} in ${GREEN}${elapsed}s${NC} -> $exe"
+
+    if [ "$run_after" = 1 ]; then
+        exec "$exe" "$@"
+    fi
+}
+
+# --- doctor command ---
+
+cmd_doctor() {
+    say ""
+    say "  ${BOLD}rattle-mac doctor${NC}"
+    say ""
+    local issues=0
+
+    printf "  macOS          "
+    if [ "$(uname -s)" = "Darwin" ]; then
+        ok "$(sw_vers -productVersion)"
+    else err "Not macOS"; issues=$((issues + 1)); fi
+
+    printf "  Apple Silicon  "
+    if [ "$(uname -m)" = "arm64" ]; then
+        ok "$(sysctl -n machdep.cpu.brand_string 2>/dev/null || echo arm64)"
+    else err "$(uname -m)"; issues=$((issues + 1)); fi
+
+    printf "  Rattle         "
+    if [ -x "$RATTLE" ]; then
+        ok "installed ($(LC_ALL=C du -h "$RATTLE" | cut -f1 | tr -d ' '))"
+    else err "not found"; issues=$((issues + 1)); fi
+
+    printf "  Toolchain      "
+    local tc_missing=false
+    for crate in "${LIB_CRATES[@]}"; do
+        [ -f "$TOOLCHAIN/$crate/$crate.interface" ] || { tc_missing=true; break; }
+    done
+    if [ "$tc_missing" = false ]; then
+        ok "7 crates pre-compiled ($(LC_ALL=C du -sh "$TOOLCHAIN" 2>/dev/null | cut -f1 | tr -d ' '))"
+    else err "missing crates in $TOOLCHAIN"; issues=$((issues + 1)); fi
+
+    printf "  Shim           "
+    if [ -f "$SHIM_DIR/shim.o" ] && [ -f "$SHIM_DIR/threads.o" ]; then
+        ok "shim.o + threads.o"
+    else err "missing"; issues=$((issues + 1)); fi
+
+    printf "  Xcode CLT      "
+    if command -v cc >/dev/null 2>&1; then
+        ok "$(cc --version 2>&1 | head -1)"
+    else err "not found (xcode-select --install)"; issues=$((issues + 1)); fi
+
+    say ""
+    if [ "$issues" -eq 0 ]; then
+        say "  ${GREEN}All checks passed.${NC} Build time: ~1.2s"
+    else
+        say "  ${RED}$issues issue(s) found.${NC}"
+    fi
+    say ""
+}
+
+# --- version command ---
+
+cmd_version() {
+    say "rattle-mac $VERSION"
+    if [ -f "$RATTLE_MAC_HOME/VERSION" ]; then
+        say ""
+        cat "$RATTLE_MAC_HOME/VERSION"
+    fi
+}
+
+# --- examples command ---
+
+cmd_examples() {
+    local d="$RATTLE_MAC_HOME/examples"
+    say ""
+    say "  ${BOLD}Examples${NC} in $d"
+    say ""
+    [ -f "$d/hello.rt" ] && say "  hello.rt     println + exit code"
+    [ -d "$d/width" ]    && say "  width/       dependent types, contracts, proofs"
+    say ""
+    say "  Run:   rattle-mac run $d/hello.rt"
+    say "  Copy:  cp -r $d/* ."
+    say ""
+}
+
+# --- Main ---
+
+case "${1:-help}" in
+    run)       shift; cmd_build --run "$@" ;;
+    build)     shift; cmd_build "$@" ;;
+    doctor)    cmd_doctor ;;
+    version|--version|-V) cmd_version ;;
+    examples)  cmd_examples ;;
+    help|-h|--help) usage ;;
+    *)         err "Unknown: $1"; usage; exit 1 ;;
+esac

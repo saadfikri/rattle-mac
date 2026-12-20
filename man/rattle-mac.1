@@ -1,0 +1,107 @@
+.TH RATTLE-MAC 1 "December 2026" "rattle-mac 0.1.0" "User Commands"
+.SH NAME
+rattle-mac \- compile and run Rattle programs on macOS Apple Silicon
+.SH SYNOPSIS
+.B rattle-mac
+.I command
+.RI [ options ]
+.SH DESCRIPTION
+.B rattle-mac
+is a CLI wrapper that compiles Rattle programs to native ARM64 Mach-O
+executables on macOS Apple Silicon. It uses a pre-compiled standard library
+and a direct 4-step pipeline (interface, object, link, cc) to achieve
+~1-second build times.
+.PP
+Rattle is a Rust-like, dependently-typed language with formal verification.
+It officially targets x86-64 Linux only.
+.B rattle-mac
+brings it to the Mac.
+.SH COMMANDS
+.TP
+.B run \fIfile.rt\fR
+Compile and immediately run a Rattle program (~1.2s).
+.TP
+.B build \fIfile.rt\fR \-o \fIOUT\fR
+Compile without running. Writes the executable to OUT.
+.TP
+.B doctor
+Check system readiness (macOS version, Apple Silicon, toolchain, Xcode CLT).
+.TP
+.B version
+Show installed versions of rattle-mac and the rattle compiler.
+.TP
+.B examples
+List available example programs.
+.TP
+.B help
+Show usage information.
+.SH RUN/BUILD OPTIONS
+.TP
+.B \-o\fR, \fB\-\-output \fIFILE\fR
+Write the compiled executable to FILE instead of the default cache location.
+.TP
+.B \-\-name \fINAME\fR
+Override the crate name (default: derived from input filename).
+.TP
+.B \-\-
+Stop processing options. Remaining arguments are passed to the program
+when using \fBrun\fR.
+.SH ENVIRONMENT
+.TP
+.B RATTLE_MAC_HOME
+Installation directory. Default: \fI$HOME/.rattle-mac\fR.
+.SH FILES
+.TP
+.I ~/.rattle-mac/bin/rattle
+ARM64 Rattle compiler binary.
+.TP
+.I ~/.rattle-mac/toolchain/
+Pre-compiled standard library (7 crates, ~27 MB).
+.TP
+.I ~/.rattle-mac/shim/
+Darwin runtime shim (shim.o + threads.o).
+.TP
+.I ~/.rattle-mac/cache/
+Build artefacts and intermediate files.
+.SH EXAMPLES
+.PP
+Compile and run:
+.RS
+.B rattle-mac run hello.rt
+.RE
+.PP
+Compile only:
+.RS
+.B rattle-mac build hello.rt \-o hello
+.RE
+.PP
+Run with program arguments:
+.RS
+.B rattle-mac run hello.rt \-\- arg1 arg2
+.RE
+.PP
+Check system:
+.RS
+.B rattle-mac doctor
+.RE
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Error (compilation failure, missing toolchain, bad arguments).
+.SH LIMITATIONS
+Builds use \fB\-\-baseline\fR codegen (no O3 optimization).
+Formal verification (\fB\-\-proved\fR) is not available on ARM64.
+Programs use a Linux-over-libSystem shim for system calls.
+.SH SEE ALSO
+.UR https://github.com/saadfikri/rattle-mac
+.UE
+.PP
+.UR https://github.com/anthropics/rattle
+.UE
+.SH AUTHORS
+Saad Fikri <https://github.com/saadfikri>
+.SH LICENSE
+Apache License 2.0
