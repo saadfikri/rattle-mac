@@ -18,7 +18,6 @@ readonly RATTLE_SHA256_URL="https://github.com/$RATTLE_REPO/releases/download/$R
 readonly TOOLCHAIN_REPO="saadfikri/rattle-mac"
 readonly TOOLCHAIN_TAG="v$VERSION"
 readonly TOOLCHAIN_URL="https://github.com/$TOOLCHAIN_REPO/releases/download/$TOOLCHAIN_TAG/rattle-mac-toolchain.tar.gz"
-readonly TOOLCHAIN_SHA256_URL="https://github.com/$TOOLCHAIN_REPO/releases/download/$TOOLCHAIN_TAG/SHA256SUMS"
 
 # CLI
 readonly CLI_BASE_URL="https://raw.githubusercontent.com/$TOOLCHAIN_REPO/main"
@@ -53,9 +52,9 @@ free_mb=$(df -m "$HOME" | awk 'NR==2{print $4}')
 
 # --- Setup ---
 
-mkdir -p -m 0755 "$RATTLE_MAC_HOME"
-mkdir -p -m 0755 "$RATTLE_MAC_HOME"/{bin,toolchain,shim,examples}
-mkdir -p -m 0700 "$RATTLE_MAC_HOME"/cache
+mkdir -p "$RATTLE_MAC_HOME"/{bin,toolchain,shim,examples,cache}
+chmod 0755 "$RATTLE_MAC_HOME" "$RATTLE_MAC_HOME"/{bin,toolchain,shim,examples}
+chmod 0700 "$RATTLE_MAC_HOME"/cache
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
 
@@ -146,9 +145,7 @@ if ! curl -fsSL --retry 3 -o "$RATTLE_MAC_HOME/bin/rattle-mac" "$CLI_BASE_URL/bi
 fi
 chmod +x "$RATTLE_MAC_HOME/bin/rattle-mac"
 
-for f in hello.rt; do
-    curl -fsSL --retry 3 -o "$RATTLE_MAC_HOME/examples/$f" "$CLI_BASE_URL/examples/$f" 2>/dev/null || true
-done
+curl -fsSL --retry 3 -o "$RATTLE_MAC_HOME/examples/hello.rt" "$CLI_BASE_URL/examples/hello.rt" 2>/dev/null || true
 mkdir -p "$RATTLE_MAC_HOME/examples/width/src"
 curl -fsSL --retry 3 -o "$RATTLE_MAC_HOME/examples/width/src/main.rt" "$CLI_BASE_URL/examples/width/src/main.rt" 2>/dev/null || true
 

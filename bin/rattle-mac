@@ -102,9 +102,11 @@ cmd_build() {
     name=$(printf '%s' "$name" | sed 's/[^A-Za-z0-9_]/_/g')
     [ -n "$name" ] || die "Cannot derive crate name from: $input (use --name)"
 
-    mkdir -p -m 0700 "$CACHE"
+    mkdir -p "$CACHE"
+    chmod 0700 "$CACHE"
     local work="$CACHE/$name.work"
-    mkdir -p -m 0700 "$work"
+    mkdir -p "$work"
+    chmod 0700 "$work"
     local exe="${output:-$CACHE/$name}"
 
     build_dep_args
