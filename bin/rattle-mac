@@ -10,12 +10,12 @@ readonly CACHE="${RATTLE_MAC_CACHE:-$RATTLE_MAC_HOME/cache}"
 readonly LIBS="core,os,access,heap,global,alloc,std"
 readonly LIB_CRATES=(core os access heap global alloc std)
 
-readonly RED='\033[0;31m'
-readonly GREEN='\033[0;32m'
-readonly YELLOW='\033[1;33m'
-readonly BLUE='\033[0;34m'
-readonly BOLD='\033[1m'
-readonly NC='\033[0m'
+readonly RED=$'\033[0;31m'
+readonly GREEN=$'\033[0;32m'
+readonly YELLOW=$'\033[1;33m'
+readonly BLUE=$'\033[0;34m'
+readonly BOLD=$'\033[1m'
+readonly NC=$'\033[0m'
 
 say()  { printf '%s\n' "$*"; }
 info() { printf "${BLUE}=>${NC} %s\n" "$*"; }
