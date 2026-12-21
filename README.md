@@ -2,7 +2,7 @@
 
 [![License](https://img.shields.io/github/license/saadfikri/rattle-mac)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple)](https://github.com/saadfikri/rattle-mac)
-[![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-M1%20%7C%20M2%20%7C%20M3%20%7C%20M4-333333)](https://github.com/saadfikri/rattle-mac)
+[![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-M1%2B-333333)](https://github.com/saadfikri/rattle-mac)
 [![CI](https://img.shields.io/github/actions/workflow/status/saadfikri/rattle-mac/lint.yml?label=CI)](https://github.com/saadfikri/rattle-mac/actions)
 
 Run [Anthropic's Rattle](https://github.com/anthropics/rattle) on macOS Apple Silicon.
@@ -25,7 +25,7 @@ No Bazel. No selfbuild.py. Four `rattle` calls and one `cc` invocation.
 ## Requirements
 
 - macOS 13+ (Ventura or later)
-- Apple Silicon (M1/M2/M3/M4)
+- Apple Silicon (M1+)
 - Xcode Command Line Tools (`xcode-select --install`)
 
 ## Install

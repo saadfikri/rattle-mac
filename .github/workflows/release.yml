@@ -10,14 +10,9 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-14
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Verify Apple Silicon
-        run: |
-          uname -m | grep arm64
-          sw_vers
 
       - name: Create release
         uses: softprops/action-gh-release@v2
