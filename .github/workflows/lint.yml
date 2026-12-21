@@ -18,12 +18,12 @@ jobs:
           severity: warning
 
   test:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - name: Install bats-core
-        run: brew install bats-core
+        run: sudo apt-get install -y bats
 
       - name: Run tests (no toolchain)
         run: bats test/rattle-mac.bats
