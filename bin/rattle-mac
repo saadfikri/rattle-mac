@@ -108,6 +108,7 @@ cmd_build() {
     mkdir -p "$work"
     chmod 0700 "$work"
     local exe="${output:-$CACHE/$name}"
+    case "$exe" in /*) ;; *) exe="$PWD/$exe" ;; esac
 
     build_dep_args
 
