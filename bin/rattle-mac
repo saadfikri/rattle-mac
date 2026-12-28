@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-readonly VERSION="0.1.1"
+readonly VERSION="0.1.2"
 readonly RATTLE_MAC_HOME="${RATTLE_MAC_HOME:-$HOME/.rattle-mac}"
 readonly RATTLE="$RATTLE_MAC_HOME/bin/rattle"
 readonly TOOLCHAIN="$RATTLE_MAC_HOME/toolchain"
