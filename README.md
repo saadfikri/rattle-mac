@@ -1,56 +1,39 @@
 # rattle-mac
 
 [![License](https://img.shields.io/github/license/saadfikri/rattle-mac)](LICENSE)
-[![macOS](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple)](https://github.com/saadfikri/rattle-mac)
-[![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-M1%2B-333333)](https://github.com/saadfikri/rattle-mac)
 [![CI](https://img.shields.io/github/actions/workflow/status/saadfikri/rattle-mac/lint.yml?label=CI)](https://github.com/saadfikri/rattle-mac/actions)
 
-Run [Anthropic's Rattle](https://github.com/anthropics/rattle) on macOS Apple Silicon.
-Native ARM64. Pre-compiled stdlib. 1-second builds.
+Write and run [Rattle](https://github.com/rattle-foundation/rattle) on a Mac with Apple silicon: a compiler that starts in one command, a VS Code extension and a language server.
 
-Rattle is a Rust-like, dependently-typed language with formal verification.
-It officially runs on x86-64 Linux only. This tool brings it to the Mac.
+Rattle is a Rust-like language whose functions can state contracts, and a proof assistant checks them. **rattle-mac compiles and runs programs. It doesn't check proofs**: a program with a wrong contract runs all the same.
 
-## Build times
-
-| Scenario | rattleup (x86 Linux) | rattle-mac |
-|----------|---------------------|------------|
-| First build (no cache) | 4-6 hours bootstrap | **2.6s** (stdlib pre-compiled) |
-| Subsequent builds | ~13s via selfbuild.py | **1.1s** direct pipeline |
-| Install size | 3.7 GB | **140 MB** |
-
-rattle-mac ships a pre-compiled standard library (7 crates, 27 MB). No Python.
-No Bazel. No selfbuild.py. Four `rattle` calls and one `cc` invocation.
-
-## Requirements
-
-- macOS 13+ (Ventura or later)
-- Apple Silicon (M1+)
-- Xcode Command Line Tools (`xcode-select --install`)
+| You want to | Take |
+|---|---|
+| run a `.rt` file on your Mac now | [`rattle-mac`](#install), on this page |
+| write Rattle in VS Code | [the extension](#vs-code) |
+| use Neovim or another editor | [the language server](#the-language-server) |
+| prove your code, or use the newest compiler | [the Rattle Foundation's releases](https://github.com/rattle-foundation/rattle/releases), for Linux and Windows. [#787](https://github.com/rattle-foundation/rattle/issues/787) follows their package for the Mac |
 
 ## Install
 
-### Homebrew (recommended)
+You need a Mac with Apple silicon, macOS 13 or later (tried on 15.3 and 26.2), and Apple's command line tools (`xcode-select --install`).
 
 ```sh
 brew install saadfikri/tap/rattle-mac
 ```
 
-### Script
+Or without Homebrew:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/saadfikri/rattle-mac/main/install.sh | bash
 export PATH="$HOME/.rattle-mac/bin:$PATH"
 ```
 
-## Quick start
+`rattle-mac doctor` says whether something is missing.
 
-```sh
-rattle-mac doctor                              # check your system
-rattle-mac run ~/.rattle-mac/examples/hello.rt  # compile & run
-```
+## Your first program
 
-Write a program:
+Put this into `hello.rt`:
 
 ```rust
 fn main() -> u8 {
@@ -60,91 +43,94 @@ fn main() -> u8 {
 ```
 
 ```sh
-rattle-mac run hello.rt            # compile + run in ~1s
-rattle-mac build hello.rt -o hello # compile only
+rattle-mac run hello.rt              # compile and run
+rattle-mac build hello.rt -o hello   # compile only
 ```
 
-## How it works
-
 ```
-your_program.rt
-     |
-     v
-rattle interface    (0.1s)  -- type checking
-rattle object       (0.1s)  -- ARM64 machine code (--baseline)
-rattle link         (0.9s)  -- merge with pre-compiled stdlib objects
-cc -arch arm64      (0.04s) -- link with libSystem via Darwin shim
-     |
-     v
-native ARM64 Mach-O executable
+=> Built hello in 1.0s -> /Users/you/.cache/rattle-mac/hello
+hello from rattle
 ```
 
-The standard library is compiled once and shipped as `.interface` + `.codegen-interface` +
-`.object` files for all 7 crates (core, os, access, heap, global, alloc, std). User programs
-link against these artefacts directly -- no rebuild needed.
+A mistake is shown at its place:
 
-Programs use a [Linux-over-libSystem shim](https://github.com/punnerud/rattle/blob/arm64-macos/rattle/compiler/backend/runtime/darwin/shim.c)
-(2,496 lines of C) that maps Linux system calls to macOS equivalents.
+```
+error: expected `u8`, found `&str`
+ --> bad.rt:1:31
+  |
+1 | fn main() -> u8 { let x: u8 = "a"; 0 }
+  |                               ^^^
+```
+
+## How fast it is
+
+`hello.rt`, from the source to a signed program:
+
+| | First build | Next builds |
+|---|---|---|
+| Apple M1 Pro, macOS 26.2 | 2.5 s | 1.0 s |
+| Apple M4 Pro, macOS 15.3.1 | 1.5 s | 0.6 s |
+
+It's this fast because the standard library comes compiled. The whole installation takes about 140 MB.
+
+## VS Code
+
+Install [Rattle](https://marketplace.visualstudio.com/items?itemName=saadfikri.rattle-mac) from the Marketplace, or:
+
+```sh
+code --install-extension saadfikri.rattle-mac
+```
+
+It colors `.rt` and `.antt` files, checks a file when you save it, and has Run and Build buttons above `main`. Its source is in [rattle-vscode](https://github.com/saadfikri/rattle-vscode).
+
+The Rattle Foundation has [an extension of its own](https://github.com/rattle-foundation/vscode-rattle), which shows open proof goals too. We are bringing the two together there. Until then, install only one of them.
+
+## The language server
+
+[rattle-lsp](https://github.com/saadfikri/rattle-lsp) gives an editor completion, hover, go to definition, references, rename, an outline and more. It needs Python 3.11 or later:
+
+```sh
+pipx install rattle-lsp
+```
+
+In VS Code, turn on `rattle-mac.lsp.enabled`. For Neovim, see [its page](https://github.com/saadfikri/rattle-lsp#neovim-nvim-lspconfig). It doesn't show the compiler's errors yet.
 
 ## Commands
 
 ```
-rattle-mac run <file.rt>            Compile and run (~1.1s)
-rattle-mac build <file.rt> -o OUT   Compile only
-rattle-mac doctor                   System check
-rattle-mac version                  Show versions
-rattle-mac examples                 List examples
-rattle-mac help                     Usage
+rattle-mac run FILE.rt            compile and run
+rattle-mac build FILE.rt -o OUT   compile only
+rattle-mac doctor                 check this Mac
+rattle-mac version                show the version
+rattle-mac help                   show the options
 ```
 
-## What's inside
+## How it works
 
-```
-~/.rattle-mac/
-├── bin/
-│   ├── rattle          ARM64 compiler (punnerud/rattle, 109 MB)
-│   └── rattle-mac      CLI wrapper (bash)
-├── toolchain/          Pre-compiled standard library (27 MB)
-│   ├── core/           .interface + .codegen-interface + .object
-│   ├── os/
-│   ├── access/
-│   ├── heap/
-│   ├── global/
-│   ├── alloc/
-│   └── std/
-├── shim/               Darwin runtime (shim.o + threads.o)
-├── cache/              Build artefacts
-└── examples/
-```
+1. `rattle interface` and `rattle object` check the types and write ARM64 machine code.
+2. `rattle link` joins it with the compiled standard library: `core`, `os`, `access`, `heap`, `global`, `alloc` and `std`.
+3. `cc` links the program, and `codesign` signs it on your Mac.
 
-## Limitations
+Rattle's standard library makes Linux system calls. [A layer in C](https://github.com/punnerud/rattle/blob/arm64-macos/rattle/compiler/backend/runtime/darwin/shim.c) answers them with macOS's own.
 
-- **No -O3 optimization.** The O3 and quick code generators emit x86-64 only. All builds use `--baseline`.
-- **No `--proved` mode.** Formal verification proofs cover x86-64 instructions only. The ARM64 backend is tested, not proved.
-- **No `extern "Rust"` support.** For programs that call Rust crates through FFI, use the full [build.sh](https://github.com/punnerud/rattle/blob/arm64-macos/rattle/tools/rattle-mac/build.sh) pipeline.
-- **Linux syscall shim.** `std` makes Linux system calls answered by a C shim over libSystem. Some calls (mmap, io_uring) are not yet implemented.
-- **Research preview.** Rattle itself is not maintained or security-audited by Anthropic.
+## What it can't do
 
-## Testing
+- **Prove.** Every build is `--unproved`.
+- **Optimize.** Programs are built with `--baseline`, without `-O3`.
+- **The newest Rattle.** The compiler is a port of 19 December 2026, older than the Foundation's previews.
+- **Every Linux call.** Some have no answer on the Mac yet.
+- **Packages.** A program is one crate and the standard library. It can have several files, with `mod`.
 
-```sh
-bats test/rattle-mac.bats
-```
+Before macOS 26, the linker warns that `shim.o` "was built for newer 'macOS' version". The program runs all the same.
 
 ## Contributing
 
-Bug reports and pull requests are welcome. See [Issues](https://github.com/saadfikri/rattle-mac/issues).
+Reports and pull requests are welcome in [Issues](https://github.com/saadfikri/rattle-mac/issues). The tests run with `bats test/rattle-mac.bats`.
 
 ## Credits
 
-- [Anthropic](https://github.com/anthropics/rattle) -- Rattle language (Apache 2.0)
-- [punnerud](https://github.com/punnerud/rattle) -- ARM64 macOS port
-- [mikamika06](https://github.com/mikamika06/rattleup) -- rattleup installer (Linux)
+- [punnerud](https://github.com/punnerud/rattle): the port to ARM64 and macOS, and the compiler that this installs
+- [The Rattle Foundation](https://github.com/rattle-foundation/rattle): Rattle as it is developed today
+- [Anthropic](https://github.com/anthropics/rattle): the original Rattle
 
-## License
-
-Apache 2.0.
-
----
-
-**Disclaimer:** This project is not affiliated with or endorsed by Anthropic. Rattle is developed by Anthropic; rattle-mac is an independent community tool.
+Apache 2.0. An independent community project, not affiliated with or endorsed by Anthropic.
