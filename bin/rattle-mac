@@ -190,7 +190,9 @@ cmd_doctor() {
     printf "  Toolchain      "
     local tc_missing=false
     for crate in "${LIB_CRATES[@]}"; do
-        [ -f "$TOOLCHAIN/$crate/$crate.interface" ] || { tc_missing=true; break; }
+        for suffix in interface codegen-interface object; do
+            [ -f "$TOOLCHAIN/$crate/$crate.$suffix" ] || { tc_missing=true; break 2; }
+        done
     done
     if [ "$tc_missing" = false ]; then
         ok "7 crates pre-compiled ($(LC_ALL=C du -sh "$TOOLCHAIN" 2>/dev/null | cut -f1 | tr -d ' '))"
