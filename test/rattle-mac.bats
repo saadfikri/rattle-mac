@@ -117,6 +117,23 @@ setup() {
     [[ "$output" == *"Apple Silicon"* ]]
 }
 
+@test "doctor checks all pre-compiled crate files" {
+    export RATTLE_MAC_HOME="$BATS_TEST_TMPDIR/home"
+    for crate in core os access heap global alloc std; do
+        mkdir -p "$RATTLE_MAC_HOME/toolchain/$crate"
+        touch "$RATTLE_MAC_HOME/toolchain/$crate/$crate".{interface,codegen-interface,object}
+    done
+    run rattle-mac doctor
+    [[ "$output" == *"7 crates pre-compiled"* ]]
+
+    for file in std.object std.codegen-interface; do
+        mv "$RATTLE_MAC_HOME/toolchain/std/$file" "$BATS_TEST_TMPDIR/"
+        run rattle-mac doctor
+        [[ "$output" == *"missing crates"* ]]
+        mv "$BATS_TEST_TMPDIR/$file" "$RATTLE_MAC_HOME/toolchain/std/"
+    done
+}
+
 # --- examples ---
 
 @test "examples lists hello.rt" {
